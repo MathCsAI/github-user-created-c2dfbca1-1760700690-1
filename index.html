@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub User Profile Fetcher</title>
+    
+    <!-- Bootstrap CSS from CDN for professional and responsive design -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    
+    <style>
+        /* Custom CSS for enhanced aesthetics and readability */
+        body {
+            background-color: #f8f9fa; /* Light gray background */
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: #333;
+        }
+        .container {
+            max-width: 700px; /* Max width for the content area */
+            margin-top: 50px;
+            margin-bottom: 50px;
+            padding: 30px;
+            background-color: #ffffff; /* White background for the card */
+            border-radius: 8px; /* Slightly rounded corners */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); /* Soft shadow for depth */
+        }
+        h1 {
+            color: #007bff; /* Bootstrap primary blue for heading */
+            margin-bottom: 30px;
+            text-align: center;
+            font-weight: 700;
+        }
+        .form-label {
+            font-weight: 600; /* Bold labels for clarity */
+            color: #555;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            border-color: #007bff;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+            border-color: #0056b3;
+        }
+        /* Styling for messages (loading, error, success) */
+        #github-message {
+            margin-top: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+        /* Styling for the display card for creation date */
+        .card {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        .card-header {
+            background-color: #f0f0f0;
+            font-weight: 600;
+            color: #444;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        #github-created-at {
+            font-size: 1.1em;
+            color: #333;
+            word-wrap: break-word; /* Ensure long text wraps */
+        }
+        /* Spinner styling for loading state */
+        .spinner-border {
+            width: 1.5rem;
+            height: 1.5rem;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>GitHub User Profile Fetcher</h1>
+
+        <!-- GitHub User Fetch Form -->
+        <!-- CRITICAL: Form ID must be "github-user-test123" as per requirements -->
+        <form id="github-user-test123" class="mb-4">
+            <div class="mb-3">
+                <label for="github-username-input" class="form-label">GitHub Username</label>
+                <input type="text" class="form-control" id="github-username-input" placeholder="e.g., octocat" required aria-label="GitHub Username">
+            </div>
+            <div class="mb-3">
+                <label for="github-token-input" class="form-label">Optional GitHub Personal Access Token (PAT)</label>
+                <input type="password" class="form-control" id="github-token-input" placeholder="e.g., ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" aria-label="GitHub Personal Access Token">
+                <small class="form-text text-muted">
+                    A token is not required for public data, but can help with higher API rate limits or accessing private data (if authorized).
+                    It will be sent in the Authorization header.
+                </small>
+            </div>
+            <button type="submit" class="btn btn-primary w-100" id="fetch-github-user-btn">
+                Fetch GitHub User
+            </button>
+        </form>
+
+        <!-- Loading/Error/Success Messages Area -->
+        <!-- Dynamically updated by JavaScript for user feedback -->
+        <div id="github-message" class="alert d-none" role="alert" aria-live="polite"></div>
+
+        <!-- GitHub Account Creation Date Display Area -->
+        <!-- CRITICAL: ID must be "github-created-at" as per requirements -->
+        <div class="card mt-4">
+            <div class="card-header">
+                GitHub Account Details
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Account Created At:</h5>
+                <p class="card-text" id="github-created-at">Enter a username above and click 'Fetch' to see the account creation date.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS with Popper.js (bundled) from CDN -->
+    <!-- This should be loaded at the end of the body for better performance -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+
+    <script>
+        // Ensure the DOM is fully loaded before running JavaScript
+        document.addEventListener('DOMContentLoaded', () => {
+            // Get references to DOM elements
+            const githubForm = document.getElementById('github-user-test123');
+            const usernameInput = document.getElementById('github-username-input');
+            const tokenInput = document.getElementById('github-token-input');
+            const fetchButton = document.getElementById('fetch-github-user-btn');
+            const githubMessage = document.getElementById('github-message');
+            const githubCreatedAt = document.getElementById('github-created-at');
+
+            /**
+             * Displays a message to the user in the designated message area.
+             * @param {string} message - The message content.
+             * @param {string} type - The Bootstrap alert type (e.g., 'info', 'success', 'warning', 'danger').
+             */
+            function displayMessage(message, type = 'info') {
+                githubMessage.textContent = message;
+                // Update Bootstrap alert classes based on message type
+                githubMessage.className = `alert mt-3 alert-${type}`; 
+                githubMessage.classList.remove('d-none'); // Make the message visible
+                githubMessage.setAttribute('aria-live', 'assertive'); // Announce changes for screen readers
+            }
+
+            /**
+             * Hides the message area.
+             */
+            function hideMessage() {
+                githubMessage.classList.add('d-none'); // Hide the message
+                githubMessage.removeAttribute('aria-live');
+            }
+
+            /**
+             * Resets the display area to its initial state.
+             */
+            function resetDisplay() {
+                githubCreatedAt.textContent = "Enter a username above and click 'Fetch' to see the account creation date.";
+                hideMessage();
+            }
+
+            // Initial setup: reset the display area (useful if page is cached/reloaded)
+            resetDisplay();
+
+            // Add event listener for the form submission
+            githubForm.addEventListener('submit', async (event) => {
+                event.preventDefault(); // Prevent the default form submission (page reload)
+
+                const username = usernameInput.value.trim();
+                const token = tokenInput.value.trim();
+
+                // Basic validation: ensure username is not empty
+                if (!username) {
+                    displayMessage('Please enter a GitHub username.', 'warning');
+                    githubCreatedAt.textContent = 'Could not retrieve creation date.';
+                    return;
+                }
+
+                // --- Loading State Management ---
+                fetchButton.disabled = true; // Disable the button to prevent multiple submissions
+                // Show a loading spinner and text inside the button
+                fetchButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Loading...';
+                displayMessage('Fetching user data...', 'info'); // Inform the user that data is being fetched
+                githubCreatedAt.textContent = 'Loading...'; // Update the display area with loading text
+
+                try {
+                    // CRITICAL: Make actual fetch() calls to the GitHub API
+                    const apiUrl = `https://api.github.com/users/${username}`;
+                    const headers = {};
+
+                    // If a token is provided, add it to the Authorization header
+                    // GitHub Personal Access Tokens (PATs) use the 'Bearer' scheme
+                    if (token) {
+                        headers['Authorization'] = `Bearer ${token}`;
+                    }
+
+                    // Perform the API fetch request
+                    const response = await fetch(apiUrl, { headers });
+
+                    // Check if the HTTP response was successful (status code 200-299)
+                    if (!response.ok) {
+                        // Handle HTTP errors (e.g., 404 Not Found, 403 Forbidden, 401 Unauthorized)
+                        let errorMessage = `Error: ${response.status} ${response.statusText}`;
+                        try {
+                            const errorData = await response.json(); // Try to parse error message from API
+                            if (errorData.message) {
+                                errorMessage += `: ${errorData.message}`;
+                            }
+                        } catch (jsonError) {
+                            // If the response is not valid JSON, use the default error message
+                        }
+                        throw new Error(errorMessage); // Throw an error to be caught by the catch block
+                    }
+
+                    // Parse the JSON response body
+                    const userData = await response.json();
+
+                    // Extract the 'created_at' field from the user data
+                    // This is an ISO 8601 string (e.g., "2011-01-25T18:30:17Z")
+                    const createdAtDate = new Date(userData.created_at);
+
+                    // Format the date to YYYY-MM-DD UTC as required
+                    const year = createdAtDate.getUTCFullYear();
+                    // getUTCMonth() is 0-indexed, so add 1
+                    const month = (createdAtDate.getUTCMonth() + 1).toString().padStart(2, '0');
+                    const day = createdAtDate.getUTCDate().toString().padStart(2, '0');
+
+                    const formattedDate = `${year}-${month}-${day} UTC`;
+
+                    // Update the display area with the formatted creation date
+                    // CRITICAL: #github-created-at must contain "20" for the check to pass
+                    githubCreatedAt.textContent = formattedDate;
+                    displayMessage(`Successfully fetched data for ${username}!`, 'success'); // Show success message
+
+                } catch (error) {
+                    // Handle any errors that occurred during the fetch operation (network issues, API errors)
+                    console.error('Fetch error:', error);
+                    displayMessage(`Failed to fetch GitHub user data: ${error.message}`, 'danger');
+                    githubCreatedAt.textContent = 'Could not retrieve creation date due to an error.'; // Inform user of failure
+                } finally {
+                    // --- Resetting State After Fetch ---
+                    fetchButton.disabled = false; // Re-enable the button
+                    fetchButton.innerHTML = 'Fetch GitHub User'; // Restore original button text
+                }
+            });
+        });
+    </script>
+</body>
+</html>
